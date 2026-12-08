@@ -24,7 +24,7 @@ param(
     # Azure region names (lowercase, no spaces). Brazil South = brazilsouth.
     [string[]] $Regions            = @('northeurope', 'brazilsouth', 'eastus'),
 
-    # Searches the whole tenant. VDIs are only counted in resource groups whose name contains this text.
+    # Searches the whole tenant. Only CRGs and VDIs whose resource group or name contains this text are used.
     [string]   $ResourceGroupNameContains = '07839',
 
     # Optional: limit to subscriptions whose name contains this text. Empty = every subscription in the tenant.
@@ -149,6 +149,7 @@ if (-not $CrgResourceIds -or $CrgResourceIds.Count -eq 0) {
 resources
 | where type =~ 'microsoft.compute/capacityreservationgroups'
 | where location in~ ($regionList)
+| where id contains '$ResourceGroupNameContains'
 | project id, name, location, subscriptionId, resourceGroup
 "@
     $CrgResourceIds = @($crgs | Where-Object { $_ } | ForEach-Object { $_.id })

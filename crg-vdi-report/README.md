@@ -1,7 +1,7 @@
 # CRG / ODCR report for Alstom VDI
 
 Covers the North Europe, Brazil South and East US capacity reservation groups.
-The whole tenant is searched. VDIs are counted only in resource groups whose name contains **07839**. VDI means any VM of size **Standard_NV12ads_A10_v5** (NVadsA10_v5, 12 vCPU).
+The whole tenant is searched, but only CRGs and VDIs whose resource group or name contains **07839** are used. VDI means any VM of size **Standard_NV12ads_A10_v5** (NVadsA10_v5, 12 vCPU).
 
 | File | What it does |
 |---|---|

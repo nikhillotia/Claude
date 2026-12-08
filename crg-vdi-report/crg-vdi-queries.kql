@@ -1,5 +1,5 @@
 // Azure Resource Graph queries for ad-hoc checks or an Azure Workbook.
-// Scope: whole tenant, resource groups whose name contains '07839'.
+// Scope: whole tenant, only CRGs and VDIs whose resource group or name contains '07839'.
 // VDI = Standard_NV12ads_A10_v5 (NVadsA10_v5, 12 vCPU). The North Europe cap counts RUNNING VDIs only.
 
 // 1. VDI count per region and CRG status
@@ -77,6 +77,7 @@ resources
 resources
 | where type =~ 'microsoft.compute/capacityreservationgroups/capacityreservations'
 | where location in~ ('northeurope','brazilsouth','eastus')
+| where id contains '07839'
 | extend crg             = tostring(split(id, '/')[8]),
          sku             = tostring(sku.name),
          zone            = tostring(zones[0]),
