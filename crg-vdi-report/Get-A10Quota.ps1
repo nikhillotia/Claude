@@ -1,0 +1,78 @@
+<#
+.SYNOPSIS
+    Read-only: vCPU quota for NVadsA10_v5 (and total regional vCPUs) per subscription and region.
+
+.DESCRIPTION
+    Finds subscriptions whose name matches any of -SubscriptionNameMatch (or uses -SubscriptionIds),
+    reads Get-AzVMUsage for each region, and shows used / limit / free vCPUs plus how many more
+    12-vCPU NV12ads_A10_v5 VMs fit. Writes a CSV. Works in Windows PowerShell 5.1 and PowerShell 7.
+
+.EXAMPLE
+    .\Get-A10Quota.ps1
+    .\Get-A10Quota.ps1 -SubscriptionIds '6a4c34f9-7cc1-4a6a-94d0-28419a19ef22'
+#>
+param(
+    # Subscriptions whose name contains ANY of these texts (case-insensitive)
+    [string[]] $SubscriptionNameMatch = @('PLM', 'EA EMEA Dublin'),
+    # Or give subscription IDs directly (overrides the name match)
+    [string[]] $SubscriptionIds       = @(),
+    [string[]] $Regions               = @('northeurope', 'brazilsouth', 'eastus'),
+    [string]   $QuotaPattern          = 'NVADSA10v5',   # quota family name contains this
+    [int]      $VcpuPerVm             = 12,             # Standard_NV12ads_A10_v5
+    [string]   $OutputFolder          = (Join-Path (Get-Location) 'crg-report')
+)
+
+$ErrorActionPreference = 'Stop'
+if (-not (Get-AzContext)) { Connect-AzAccount | Out-Null }
+
+# ---- subscriptions
+$allSubs = @(Get-AzSubscription -WarningAction SilentlyContinue | Where-Object { $_.State -eq 'Enabled' })
+if ($SubscriptionIds.Count -gt 0) {
+    $subs = @($allSubs | Where-Object { $SubscriptionIds -contains $_.Id })
+} else {
+    $subs = @($allSubs | Where-Object {
+        $n = $_.Name
+        @($SubscriptionNameMatch | Where-Object { $n -like "*$_*" }).Count -gt 0
+    })
+}
+if ($subs.Count -eq 0) { throw 'No matching subscriptions found. Check the names/IDs and your access.' }
+Write-Output "Subscriptions: $(($subs | ForEach-Object { $_.Name }) -join ' | ')"
+
+# ---- quota per subscription and region
+$rows = foreach ($s in $subs) {
+    Set-AzContext -SubscriptionId $s.Id -WarningAction SilentlyContinue | Out-Null
+    foreach ($r in $Regions) {
+        try {
+            $usage = @(Get-AzVMUsage -Location $r)
+        } catch {
+            Write-Warning "$($s.Name) / $r : $($_.Exception.Message)"
+            continue
+        }
+        foreach ($u in $usage) {
+            if (-not $u.Name) { continue }
+            $name = [string]$u.Name.Value
+            if ($name -notmatch $QuotaPattern -and $name -ne 'cores') { continue }
+            $limit = [int]$u.Limit
+            $used  = [int]$u.CurrentValue
+            [pscustomobject]@{
+                Subscription   = $s.Name
+                SubscriptionId = $s.Id
+                Region         = $r
+                Quota          = if ($name -eq 'cores') { 'Total Regional vCPUs' } else { [string]$u.Name.LocalizedValue }
+                UsedVcpu       = $used
+                LimitVcpu      = $limit
+                FreeVcpu       = $limit - $used
+                PctUsed        = if ($limit -gt 0) { [math]::Round(100 * $used / $limit, 1) } else { $null }
+                MoreNV12Vms    = if ($limit -gt 0) { [math]::Floor(($limit - $used) / $VcpuPerVm) } else { 0 }
+            }
+        }
+    }
+}
+$rows = @($rows)
+
+$rows | Sort-Object Subscription, Region, Quota | Format-Table -AutoSize | Out-String -Width 220 | Write-Output
+
+New-Item -ItemType Directory -Path $OutputFolder -Force | Out-Null
+$csv = Join-Path $OutputFolder ("a10-quota_{0}.csv" -f (Get-Date -Format 'yyyy-MM-dd_HHmm'))
+$rows | Export-Csv -Path $csv -NoTypeInformation -Encoding UTF8
+Write-Output "Wrote $csv"
