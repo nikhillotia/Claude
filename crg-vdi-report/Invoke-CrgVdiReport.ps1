@@ -151,7 +151,7 @@ resources
 | where location in~ ($regionList)
 | project id, name, location, subscriptionId, resourceGroup
 "@
-    $CrgResourceIds = $crgs | ForEach-Object { $_.id }
+    $CrgResourceIds = @($crgs | Where-Object { $_ } | ForEach-Object { $_.id })
 }
 if (-not $CrgResourceIds) { throw "No capacity reservation groups found in $($Regions -join ', ')." }
 Write-Output "CRGs in scope: $($CrgResourceIds.Count)"
@@ -163,8 +163,9 @@ foreach ($crgId in $CrgResourceIds) {
     foreach ($r in $list.value) {
         $res = Invoke-ArmGet "$($r.id)?`$expand=instanceView&api-version=$ApiVersion"
         $zone      = if ($res.zones) { [string]$res.zones[0] } else { '' }
-        $assoc     = @($res.properties.virtualMachinesAssociated | ForEach-Object { $_.id.ToLower() })
-        $allocated = @($res.properties.instanceView.utilizationInfo.virtualMachinesAllocated | ForEach-Object { $_.id.ToLower() })
+        # A reservation with no VMs returns null here; Windows PowerShell 5.1 would still run the loop once on $null
+        $assoc     = @($res.properties.virtualMachinesAssociated | Where-Object { $_ -and $_.id } | ForEach-Object { $_.id.ToLower() })
+        $allocated = @($res.properties.instanceView.utilizationInfo.virtualMachinesAllocated | Where-Object { $_ -and $_.id } | ForEach-Object { $_.id.ToLower() })
         $reserved  = [int]$res.sku.capacity
         $reservations.Add([pscustomobject]@{
             Region          = $crg.location.ToLower()
