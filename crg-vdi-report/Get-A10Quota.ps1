@@ -13,9 +13,9 @@
 #>
 param(
     # Subscriptions whose name contains ANY of these texts (case-insensitive)
-    [string[]] $SubscriptionNameMatch = @('PLM', 'EA EMEA Dublin'),
+   # [string[]] $SubscriptionNameMatch = @('PLM', 'EA EMEA Dublin'),
     # Or give subscription IDs directly (overrides the name match)
-    [string[]] $SubscriptionIds       = @(),
+    [string[]] $SubscriptionIds       = @('09168531-83ff-41b9-b864-3ceccb34f76d','6a4c34f9-7cc1-4a6a-94d0-28419a19ef22'),
     [string[]] $Regions               = @('northeurope', 'brazilsouth', 'eastus'),
     [string]   $QuotaPattern          = 'NVADSA10v5',   # quota family name contains this
     [int]      $VcpuPerVm             = 12,             # Standard_NV12ads_A10_v5
