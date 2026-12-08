@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Read-only: vCPU quota for NVadsA10_v5 (and total regional vCPUs) per subscription and region.
+    Read-only: vCPU quota for the NVadsA10_v5 family per subscription and region.
 
 .DESCRIPTION
     Finds subscriptions whose name matches any of -SubscriptionNameMatch (or uses -SubscriptionIds),
@@ -51,14 +51,14 @@ $rows = foreach ($s in $subs) {
         foreach ($u in $usage) {
             if (-not $u.Name) { continue }
             $name = [string]$u.Name.Value
-            if ($name -notmatch $QuotaPattern -and $name -ne 'cores') { continue }
+            if ($name -notmatch $QuotaPattern) { continue }
             $limit = [int]$u.Limit
             $used  = [int]$u.CurrentValue
             [pscustomobject]@{
                 Subscription   = $s.Name
                 SubscriptionId = $s.Id
                 Region         = $r
-                Quota          = if ($name -eq 'cores') { 'Total Regional vCPUs' } else { [string]$u.Name.LocalizedValue }
+                Quota          = [string]$u.Name.LocalizedValue
                 UsedVcpu       = $used
                 LimitVcpu      = $limit
                 FreeVcpu       = $limit - $used
