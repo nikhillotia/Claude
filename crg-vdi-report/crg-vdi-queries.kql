@@ -70,3 +70,19 @@ resources
             NotInCrgRunning = countif(not(inCrg) and running),
             NotInCrgStopped = countif(not(inCrg) and not(running))
           by location
+
+// 6. CRG reservation capacity: reserved vs allocated vs associated (portal: Current Capacity / Allocated / Associated)
+//    If CurrentCapacity / Allocated come back empty, Resource Graph is not storing the live usage for your
+//    reservations. In that case use reservations_<date>.csv from Invoke-CrgVdiReport.ps1, which reads it live.
+resources
+| where type =~ 'microsoft.compute/capacityreservationgroups/capacityreservations'
+| where location in~ ('northeurope','brazilsouth','eastus')
+| extend crg             = tostring(split(id, '/')[8]),
+         sku             = tostring(sku.name),
+         zone            = tostring(zones[0]),
+         Reserved        = toint(sku.capacity),
+         CurrentCapacity = toint(properties.instanceView.utilizationInfo.currentCapacity),
+         Allocated       = array_length(properties.instanceView.utilizationInfo.virtualMachinesAllocated),
+         Associated      = array_length(properties.virtualMachinesAssociated)
+| extend IdleSlots = Reserved - Allocated, AssociatedNotRunning = Associated - Allocated
+| project location, crg, reservation = name, sku, zone, Reserved, CurrentCapacity, Allocated, Associated, IdleSlots, AssociatedNotRunning, subscriptionId
