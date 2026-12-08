@@ -9,6 +9,7 @@
 
 .EXAMPLE
     .\Get-A10Quota.ps1
+    .\Get-A10Quota.ps1 -Regions all -HideZeroLimit $true
     .\Get-A10Quota.ps1 -SubscriptionIds '6a4c34f9-7cc1-4a6a-94d0-28419a19ef22'
 #>
 param(
@@ -16,7 +17,11 @@ param(
    # [string[]] $SubscriptionNameMatch = @('PLM', 'EA EMEA Dublin'),
     # Or give subscription IDs directly (overrides the name match)
     [string[]] $SubscriptionIds       = @('09168531-83ff-41b9-b864-3ceccb34f76d','6a4c34f9-7cc1-4a6a-94d0-28419a19ef22'),
-    [string[]] $Regions               = @('northeurope', 'brazilsouth', 'eastus'),
+    # Regions to check. 'all' = every region the subscription can deploy VMs to,
+    # or list specific ones, e.g. @('northeurope','brazilsouth','eastus')
+    [string[]] $Regions               = @('all'),
+    # Hide regions where the A10 quota limit is 0 (no A10 quota there at all)
+    [bool]     $HideZeroLimit         = $true,
     [string]   $QuotaPattern          = 'NVADSA10v5',   # quota family name contains this
     [int]      $VcpuPerVm             = 12,             # Standard_NV12ads_A10_v5
     [string]   $OutputFolder          = (Join-Path (Get-Location) 'crg-report')
@@ -41,7 +46,13 @@ Write-Output "Subscriptions: $(($subs | ForEach-Object { $_.Name }) -join ' | ')
 # ---- quota per subscription and region
 $rows = foreach ($s in $subs) {
     Set-AzContext -SubscriptionId $s.Id -WarningAction SilentlyContinue | Out-Null
-    foreach ($r in $Regions) {
+    $regionList = $Regions
+    if ($Regions -contains 'all') {
+        $regionList = @(Get-AzLocation | Where-Object { $_.Providers -contains 'Microsoft.Compute' } |
+                        ForEach-Object { $_.Location } | Sort-Object -Unique)
+        Write-Output "$($s.Name): checking $($regionList.Count) regions..."
+    }
+    foreach ($r in $regionList) {
         try {
             $usage = @(Get-AzVMUsage -Location $r)
         } catch {
@@ -54,6 +65,7 @@ $rows = foreach ($s in $subs) {
             if ($name -notmatch $QuotaPattern) { continue }
             $limit = [int]$u.Limit
             $used  = [int]$u.CurrentValue
+            if ($HideZeroLimit -and $limit -eq 0) { continue }
             [pscustomobject]@{
                 Subscription   = $s.Name
                 SubscriptionId = $s.Id
