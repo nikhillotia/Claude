@@ -39,12 +39,34 @@ resources
 | where tostring(properties.extended.instanceView.powerState.code) == 'PowerState/running'
 | project name, location, sku = tostring(properties.hardwareProfile.vmSize), zone = tostring(zones[0]), resourceGroup, subscription
 
-// 4. North Europe cap (1005)
+// 4. North Europe cap (1005) with CRG-associated counts
 resources
 | where type =~ 'microsoft.compute/virtualmachines'
 | where location =~ 'northeurope'
 | where tostring(properties.hardwareProfile.vmSize) =~ 'Standard_NV12ads_A10_v5'
 | where resourceGroup contains '07839'
-| join kind=leftouter (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | project subscriptionId, subscription = name) on subscriptionId
-| summarize Running = countif(tostring(properties.extended.instanceView.powerState.code) == 'PowerState/running'), Total = count()
+| extend inCrg   = isnotempty(tostring(properties.capacityReservation.capacityReservationGroup.id)),
+         running = tostring(properties.extended.instanceView.powerState.code) == 'PowerState/running'
+| summarize Running         = countif(running),
+            Total           = count(),
+            InCrg           = countif(inCrg),
+            InCrgRunning    = countif(inCrg and running),
+            NotInCrgRunning = countif(not(inCrg) and running),
+            NotInCrgStopped = countif(not(inCrg) and not(running))
 | extend Cap = 1005, Headroom = 1005 - Running, PctOfCap = round(100.0 * Running / 1005, 1)
+
+// 5. Same breakdown for all three regions
+resources
+| where type =~ 'microsoft.compute/virtualmachines'
+| where location in~ ('northeurope','brazilsouth','eastus')
+| where tostring(properties.hardwareProfile.vmSize) =~ 'Standard_NV12ads_A10_v5'
+| where resourceGroup contains '07839'
+| extend inCrg   = isnotempty(tostring(properties.capacityReservation.capacityReservationGroup.id)),
+         running = tostring(properties.extended.instanceView.powerState.code) == 'PowerState/running'
+| summarize Running         = countif(running),
+            Total           = count(),
+            InCrg           = countif(inCrg),
+            InCrgRunning    = countif(inCrg and running),
+            NotInCrgRunning = countif(not(inCrg) and running),
+            NotInCrgStopped = countif(not(inCrg) and not(running))
+          by location
