@@ -1,5 +1,5 @@
 // Azure Resource Graph queries for ad-hoc checks or an Azure Workbook.
-// Scope: subscriptions whose name contains 'PLM'.
+// Scope: whole tenant, resource groups whose name contains '07839'.
 // VDI = Standard_NV12ads_A10_v5 (NVadsA10_v5, 12 vCPU). The North Europe cap counts RUNNING VDIs only.
 
 // 1. VDI count per region and CRG status
@@ -7,7 +7,8 @@ resources
 | where type =~ 'microsoft.compute/virtualmachines'
 | where location in~ ('northeurope','brazilsouth','eastus')
 | where tostring(properties.hardwareProfile.vmSize) =~ 'Standard_NV12ads_A10_v5'
-| join kind=inner (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | where name contains 'PLM' | project subscriptionId, subscription = name) on subscriptionId
+| where resourceGroup contains '07839'
+| join kind=leftouter (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | project subscriptionId, subscription = name) on subscriptionId
 | extend crg   = tostring(split(tostring(properties.capacityReservation.capacityReservationGroup.id), '/')[8]),
          power = tostring(properties.extended.instanceView.powerState.code)
 | extend status = case(isnotempty(crg), 'InCRG',
@@ -21,7 +22,8 @@ resources
 | where type =~ 'microsoft.compute/virtualmachines'
 | where location in~ ('northeurope','brazilsouth','eastus')
 | where tostring(properties.hardwareProfile.vmSize) =~ 'Standard_NV12ads_A10_v5'
-| join kind=inner (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | where name contains 'PLM' | project subscriptionId, subscription = name) on subscriptionId
+| where resourceGroup contains '07839'
+| join kind=leftouter (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | project subscriptionId, subscription = name) on subscriptionId
 | extend crg = tostring(split(tostring(properties.capacityReservation.capacityReservationGroup.id), '/')[8])
 | where isnotempty(crg)
 | summarize VMs = count() by location, crg, sku = tostring(properties.hardwareProfile.vmSize), zone = tostring(zones[0])
@@ -31,7 +33,8 @@ resources
 | where type =~ 'microsoft.compute/virtualmachines'
 | where location in~ ('northeurope','brazilsouth','eastus')
 | where tostring(properties.hardwareProfile.vmSize) =~ 'Standard_NV12ads_A10_v5'
-| join kind=inner (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | where name contains 'PLM' | project subscriptionId, subscription = name) on subscriptionId
+| where resourceGroup contains '07839'
+| join kind=leftouter (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | project subscriptionId, subscription = name) on subscriptionId
 | where isempty(tostring(properties.capacityReservation.capacityReservationGroup.id))
 | where tostring(properties.extended.instanceView.powerState.code) == 'PowerState/running'
 | project name, location, sku = tostring(properties.hardwareProfile.vmSize), zone = tostring(zones[0]), resourceGroup, subscription
@@ -41,6 +44,7 @@ resources
 | where type =~ 'microsoft.compute/virtualmachines'
 | where location =~ 'northeurope'
 | where tostring(properties.hardwareProfile.vmSize) =~ 'Standard_NV12ads_A10_v5'
-| join kind=inner (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | where name contains 'PLM' | project subscriptionId, subscription = name) on subscriptionId
+| where resourceGroup contains '07839'
+| join kind=leftouter (resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | project subscriptionId, subscription = name) on subscriptionId
 | summarize Running = countif(tostring(properties.extended.instanceView.powerState.code) == 'PowerState/running'), Total = count()
 | extend Cap = 1005, Headroom = 1005 - Running, PctOfCap = round(100.0 * Running / 1005, 1)

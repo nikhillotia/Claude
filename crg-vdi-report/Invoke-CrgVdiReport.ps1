@@ -24,8 +24,11 @@ param(
     # Azure region names (lowercase, no spaces). Brazil South = brazilsouth.
     [string[]] $Regions            = @('northeurope', 'brazilsouth', 'eastus'),
 
-    # Only subscriptions whose name contains this text are searched (CRGs and VDIs).
-    [string]   $SubscriptionNameContains = 'PLM',
+    # Searches the whole tenant. VDIs are only counted in resource groups whose name contains this text.
+    [string]   $ResourceGroupNameContains = '07839',
+
+    # Optional: limit to subscriptions whose name contains this text. Empty = every subscription in the tenant.
+    [string]   $SubscriptionNameContains = '',
 
     # Leave empty to auto-discover every CRG in the regions above via Resource Graph.
     [string[]] $CrgResourceIds     = @(),
@@ -119,19 +122,24 @@ function Get-HourlyPrice {
     return $price
 }
 
-# ---------------------------------------------------------------- 0. PLM subscriptions
+# ---------------------------------------------------------------- 0. Subscriptions (whole tenant by default)
 $script:SubIds = $null
 $subs = Invoke-Arg @"
 resourcecontainers
 | where type =~ 'microsoft.resources/subscriptions'
-| where name contains '$SubscriptionNameContains'
 | project subscriptionId, name
 "@
-if (-not $subs) { throw "No subscriptions you can read have '$SubscriptionNameContains' in their name." }
-$script:SubIds = @($subs | ForEach-Object { $_.subscriptionId })
 $subNames = @{}
 foreach ($sb in $subs) { $subNames[$sb.subscriptionId] = $sb.name }
-Write-Output "Subscriptions in scope ($($subs.Count)): $(($subs | ForEach-Object { $_.name }) -join ', ')"
+if ($SubscriptionNameContains) {
+    $subs = @($subs | Where-Object { $_.name -like "*$SubscriptionNameContains*" })
+    if (-not $subs) { throw "No subscriptions you can read have '$SubscriptionNameContains' in their name." }
+    $script:SubIds = @($subs | ForEach-Object { $_.subscriptionId })
+    Write-Output "Subscriptions in scope ($($subs.Count)): $(($subs | ForEach-Object { $_.name }) -join ', ')"
+} else {
+    Write-Output "Searching the whole tenant: $($subs.Count) subscriptions readable."
+}
+Write-Output "VDI filter: size $($VdiSkus -join ', ') in resource groups containing '$ResourceGroupNameContains'."
 
 # ---------------------------------------------------------------- 1. CRGs and reservations
 $regionList = ($Regions | ForEach-Object { "'$_'" }) -join ','
@@ -180,6 +188,9 @@ foreach ($crgId in $CrgResourceIds) {
 # ---------------------------------------------------------------- 2. VDI VMs
 $skuList = ($VdiSkus | ForEach-Object { "'$_'" }) -join ','
 $tagClause = "| where tostring(properties.hardwareProfile.vmSize) in~ ($skuList)"
+if ($ResourceGroupNameContains) {
+    $tagClause += "`n| where resourceGroup contains '$ResourceGroupNameContains'"
+}
 if ($VdiTagName) {
     $tagClause += "`n| where tostring(tags['$VdiTagName']) =~ '$VdiTagValue'"
 }

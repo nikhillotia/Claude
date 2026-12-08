@@ -1,7 +1,7 @@
 # CRG / ODCR report for Alstom VDI
 
 Covers the North Europe, Brazil South and East US capacity reservation groups.
-Only subscriptions whose name contains **PLM** are searched. VDI means any VM of size **Standard_NV12ads_A10_v5** (NVadsA10_v5, 12 vCPU).
+The whole tenant is searched. VDIs are counted only in resource groups whose name contains **07839**. VDI means any VM of size **Standard_NV12ads_A10_v5** (NVadsA10_v5, 12 vCPU).
 
 | File | What it does |
 |---|---|
@@ -16,9 +16,10 @@ In Azure Cloud Shell (PowerShell), or on any machine with PowerShell 7 and the A
 ./Invoke-CrgVdiReport.ps1 -OutputFolder ./crg-report
 ```
 
-You need the **Reader** role on the PLM subscriptions. The script prints which subscriptions it found, so check that list first. Useful options:
+You need the **Reader** role on the subscriptions that hold the CRGs and the 07839 resource groups. The script prints how many subscriptions it can read. Useful options:
 
-- `-SubscriptionNameContains PLM`: the default. Change it to match a different naming
+- `-ResourceGroupNameContains 07839`: the default resource group filter
+- `-SubscriptionNameContains <text>`: optional, limits the search to matching subscriptions
 
 - `-DiscountPercent 20`: your EA/MCA discount, so the costs are closer to the invoice
 - `-Currency USD`: the default is EUR
