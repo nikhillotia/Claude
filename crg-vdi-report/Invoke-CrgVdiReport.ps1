@@ -14,7 +14,7 @@
     Read-only: it only pulls data. It never changes a VM, CRG or reservation.
 
 .NOTES
-    Needs PowerShell 7+ with Az.Accounts, Az.Compute and Az.ResourceGraph
+    Works in Windows PowerShell 5.1 and PowerShell 7+, with Az.Accounts, Az.Compute and Az.ResourceGraph
     (Azure Cloud Shell already has them). Reader role on the CRG and VDI subscriptions is enough.
 
 .EXAMPLE
@@ -96,7 +96,7 @@ function Invoke-ArmGet {
     param([string] $Path)
     $resp = Invoke-AzRestMethod -Path $Path -Method GET
     if ($resp.StatusCode -ge 300) { throw "GET $Path failed ($($resp.StatusCode)): $($resp.Content)" }
-    return ($resp.Content | ConvertFrom-Json -Depth 30)
+    return ($resp.Content | ConvertFrom-Json)
 }
 
 $script:PriceCache = @{}
